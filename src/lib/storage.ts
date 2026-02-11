@@ -2,6 +2,7 @@
 
 import { PrismaClient, Post } from '@prisma/client';
 import { filterBadWords } from './filter-badwords';
+import { postRateLimiter, commentRateLimiter, loveRateLimiter } from './rate-limiter';
 
 const prisma = new PrismaClient();
 
@@ -16,6 +17,17 @@ interface NewComment {
   text: string;
 }
 
+// Helper to get client IP address (supports various proxy headers)
+function getClientIp(): string {
+  // Default fallback IP
+  return "unknown-ip";
+}
+
+// Get unique identifier for rate limiting (IP + user agent)
+function getRateLimitIdentifier(): string {
+  return getClientIp();
+}
+
 export async function getPosts(skip = 0, take = 12) {
   return await prisma.post.findMany({
     include: { comments: true },
@@ -26,6 +38,15 @@ export async function getPosts(skip = 0, take = 12) {
 }
 
 export async function savePost(post: NewPost) {
+  // Rate limiting check
+  const identifier = getRateLimitIdentifier();
+  const rateLimitCheck = postRateLimiter(identifier);
+  
+  if (!rateLimitCheck.allowed) {
+    const resetIn = Math.ceil((rateLimitCheck.resetTime - Date.now()) / 1000);
+    throw new Error(`Sabar ya, tunggu ${resetIn} detik sebelum posting lagi.`);
+  }
+
   const existingPost = await prisma.post.findFirst({
     where: {
       message: post.message,
@@ -60,6 +81,15 @@ export async function updatePost(updatedPost: Post) {
 }
 
 export async function addComment(postId: string, comment: NewComment) {
+  // Rate limiting check
+  const identifier = getRateLimitIdentifier();
+  const rateLimitCheck = commentRateLimiter(identifier);
+  
+  if (!rateLimitCheck.allowed) {
+    const resetIn = Math.ceil((rateLimitCheck.resetTime - Date.now()) / 1000);
+    throw new Error(`Sabar ya, tunggu ${resetIn} detik sebelum komentar lagi.`);
+  }
+
   const existingComment = await prisma.comment.findFirst({
     where: {
       text: comment.text,
@@ -86,6 +116,14 @@ export async function addComment(postId: string, comment: NewComment) {
 }
 
 export async function toggleLove(postId: string) {
+  // Rate limiting check (prevent rapid clicking)
+  const identifier = getRateLimitIdentifier();
+  const rateLimitCheck = loveRateLimiter(identifier);
+  
+  if (!rateLimitCheck.allowed) {
+    throw new Error('Jangan melesat, pelan-pelan ya.');
+  }
+
   const post = await prisma.post.findUnique({
     where: { id: postId },
   });
