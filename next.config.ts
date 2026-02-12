@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
     unoptimized: false,
   },
 
-  // Headers for security & caching
-  headers: async () => {
+  // Security headers
+  async headers() {
     return [
       {
         source: '/:path*',
@@ -36,41 +36,11 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Cache static assets
-      {
-        source: '/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
-      // Cache images
-      {
-        source: '/images/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
-      // Public assets
-      {
-        source: '/:path*\\.js$',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
     ];
   },
 
-  // Redirects
-  redirects: async () => {
+  // Redirects (www to non-www)
+  async redirects() {
     return [
       {
         source: '/www',
@@ -80,46 +50,13 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // Rewrites (if needed)
-  rewrites: async () => {
-    return {
-      beforeFiles: [],
-    };
-  },
-
-  // Webpack optimization
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.optimization = {
-        ...config.optimization,
-        splitChunks: {
-          ...config.optimization?.splitChunks,
-          chunks: 'all',
-          cacheGroups: {
-            default: false,
-            vendors: false,
-            vendor: {
-              filename: 'vendor.bundle.js',
-              chunks: 'all',
-              test: /node_modules/,
-              priority: 20,
-            },
-            common: {
-              minChunks: 2,
-              priority: 10,
-              reuseExistingChunk: true,
-              filename: 'common.bundle.js',
-            },
-          },
-        },
-      };
-    }
-    return config;
-  },
-
   // Production environment
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
+  devIndicators: {
+    buildActivity: true,
+    buildActivityPosition: 'bottom-right',
+  },
 };
 
 export default nextConfig;
